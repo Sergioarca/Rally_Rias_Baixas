@@ -1,0 +1,783 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Rally Rías Baixas – Panel</title>
+    <style>
+        :root {
+            --primary: #e53935;
+            --primary-dark: #b71c1c;
+            --secondary: #263238;
+            --bg: #0f172a;
+            --card-bg: #111827;
+            --card-border: #1f2937;
+            --text-main: #f9fafb;
+            --text-muted: #9ca3af;
+            --accent: #22c55e;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+            background: radial-gradient(circle at top, #1f2937 0, #020617 40%, #000 100%);
+            color: var(--text-main);
+        }
+
+        header {
+            padding: 16px 24px;
+            background: linear-gradient(90deg, var(--secondary), #111827);
+            border-bottom: 1px solid #1f2937;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        header-left {
+            display: flex;
+            align-items: center;
+        }
+
+        .logo {
+            display: inline-flex;
+            width: 40px;
+            height: 40px;
+            border-radius: 12px;
+            border: 2px solid var(--primary);
+            align-items: center;
+            justify-content: center;
+            margin-right: 12px;
+            font-weight: 700;
+            color: var(--primary);
+            font-size: 18px;
+        }
+
+        header h1 {
+            margin: 0;
+            font-size: 20px;
+            letter-spacing: 0.03em;
+        }
+
+        header .subtitle {
+            font-size: 12px;
+            color: var(--text-muted);
+        }
+
+        #status {
+            font-size: 13px;
+            padding: 6px 10px;
+            border-radius: 999px;
+            border: 1px solid #374151;
+            background: #020617;
+        }
+
+        #status.ok {
+            border-color: var(--accent);
+            color: var(--accent);
+        }
+
+        #status.error {
+            border-color: var(--primary);
+            color: var(--primary);
+        }
+
+        main {
+            padding: 18px 24px 32px;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: 1.1fr 1.1fr 1.2fr;
+            gap: 18px;
+        }
+
+        @media (max-width: 1100px) {
+            .grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .card {
+            background: var(--card-bg);
+            border-radius: 16px;
+            padding: 16px 16px 18px;
+            border: 1px solid var(--card-border);
+            box-shadow: 0 18px 35px rgba(0, 0, 0, 0.45);
+        }
+
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+
+        .card-title {
+            font-size: 16px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .card-badge {
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 0.07em;
+            color: var(--text-muted);
+        }
+
+        .chip {
+            font-size: 11px;
+            padding: 3px 8px;
+            border-radius: 999px;
+            border: 1px solid #374151;
+            color: var(--text-muted);
+        }
+
+        .form-group {
+            margin-top: 10px;
+        }
+
+        .label {
+            display: block;
+            font-size: 12px;
+            margin-bottom: 4px;
+            color: var(--text-muted);
+        }
+
+        input[type="text"],
+        input[type="number"],
+        input[type="password"] {
+            width: 100%;
+            padding: 7px 9px;
+            border-radius: 10px;
+            border: 1px solid #374151;
+            background: #020617;
+            color: var(--text-main);
+            font-size: 13px;
+        }
+
+        input:focus {
+            outline: 1px solid var(--primary);
+            border-color: var(--primary);
+        }
+
+        button {
+            border: none;
+            border-radius: 999px;
+            padding: 7px 14px;
+            font-size: 13px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.15s ease;
+            margin-top: 8px;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+            color: #fef2f2;
+            box-shadow: 0 10px 20px rgba(185, 28, 28, 0.55);
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 14px 26px rgba(185, 28, 28, 0.7);
+        }
+
+        .btn-secondary {
+            background: #020617;
+            color: var(--text-muted);
+            border: 1px solid #374151;
+        }
+
+        .btn-secondary:hover {
+            background: #111827;
+            color: var(--text-main);
+        }
+
+        .btn-small {
+            padding: 4px 10px;
+            font-size: 11px;
+        }
+
+        .small {
+            font-size: 12px;
+            color: var(--text-muted);
+        }
+
+        .equipos-container {
+            max-height: 260px;
+            overflow-y: auto;
+            margin-top: 8px;
+            padding-right: 4px;
+        }
+
+        .equipo-item {
+            padding: 7px 6px;
+            border-radius: 10px;
+            border: 1px solid #111827;
+            background: #020617;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 6px;
+        }
+
+        .equipo-main {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .equipo-name {
+            font-size: 13px;
+            font-weight: 500;
+        }
+
+        .equipo-id {
+            font-size: 11px;
+            color: var(--text-muted);
+        }
+
+        .pill {
+            display: inline-block;
+            padding: 2px 7px;
+            border-radius: 999px;
+            font-size: 10px;
+            background: #0b1120;
+            border: 1px solid #1e293b;
+            color: var(--text-muted);
+            margin-right: 4px;
+        }
+
+        .detail-section {
+            margin-top: 8px;
+        }
+
+        .detail-section h4 {
+            margin: 4px 0;
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--text-muted);
+        }
+
+        .detail-list {
+            list-style: none;
+            padding-left: 0;
+            margin: 4px 0 0;
+            max-height: 120px;
+            overflow-y: auto;
+        }
+
+        .detail-list li {
+            font-size: 12px;
+            margin-bottom: 3px;
+        }
+
+        .tag {
+            display: inline-block;
+            font-size: 10px;
+            padding: 1px 6px;
+            border-radius: 999px;
+            border: 1px solid #4b5563;
+            color: #9ca3af;
+            margin-left: 4px;
+        }
+
+        .section-separator {
+            margin: 12px 0 10px;
+            border-top: 1px dashed #1f2937;
+        }
+    </style>
+</head>
+
+<body>
+    <header>
+        <div style="display:flex;align-items:center;gap:10px;">
+            <div class="logo">RB</div>
+            <div>
+                <h1>Rally Rías Baixas – Panel de gestión</h1>
+                <div class="subtitle">API FastAPI · JWT · Microservicio de gestión de equipos</div>
+            </div>
+        </div>
+        <div id="status">No autenticado</div>
+    </header>
+
+    <main>
+        <div class="grid">
+            <!-- COLUMNA 1: Login + Crear equipo -->
+            <div class="card">
+                <div class="card-header">
+                    <div>
+                        <div class="card-title">Autenticación</div>
+                        <div class="card-badge">Paso 1 · Token JWT</div>
+                    </div>
+                    <span class="chip">/auth/login</span>
+                </div>
+
+                <div class="form-group">
+                    <span class="small">
+                        Introduce tus credenciales para iniciar sesión:
+                    </span>
+                </div>
+
+                <div class="form-group">
+                    <label class="label">Usuario</label>
+                    <input type="text" id="login-username" value="">
+                </div>
+                <div class="form-group">
+                    <label class="label">Contraseña</label>
+                    <input type="password" id="login-password" value="">
+                </div>
+                <button class="btn-primary" onclick="doLogin()">Iniciar sesión</button>
+
+                <div class="section-separator"></div>
+
+                <div class="card-header">
+                    <div>
+                        <div class="card-title">Nuevo equipo</div>
+                        <div class="card-badge">Paso 2 · Registrar</div>
+                    </div>
+                    <span class="chip">/equipos (POST)</span>
+                </div>
+
+                <div class="form-group">
+                    <label class="label">Nombre del equipo</label>
+                    <input type="text" id="equipo-nombre" placeholder="Ej: Equipo Rías Baixas">
+                </div>
+                <button class="btn-primary" onclick="crearEquipo()">Crear equipo</button>
+                <p class="small" style="margin-top:8px;">
+                    Después de crear, usa “Cargar equipos” para verlo en la lista.
+                </p>
+            </div>
+
+            <!-- COLUMNA 2: Listar equipos + detalle -->
+            <div class="card">
+                <div class="card-header">
+                    <div>
+                        <div class="card-title">Equipos</div>
+                        <div class="card-badge">Paso 3 · Seleccionar equipo</div>
+                    </div>
+                    <button class="btn-secondary btn-small" onclick="cargarEquipos()">Cargar equipos</button>
+                </div>
+
+                <div class="equipos-container" id="equipos-list">
+                    <p class="small">Pulsa “Cargar equipos” para ver todos los equipos registrados.</p>
+                </div>
+
+                <div class="section-separator"></div>
+
+                <div class="card-header">
+                    <div>
+                        <div class="card-title">Detalle del equipo</div>
+                        <div class="card-badge">Pilotos · Copilotos · Coches</div>
+                    </div>
+                </div>
+
+                <div id="equipo-detalle">
+                    <p class="small">Selecciona un equipo de la lista para ver su composición.</p>
+                </div>
+            </div>
+
+            <!-- COLUMNA 3: Añadir piloto / copi / coche -->
+            <div class="card">
+                <div class="card-header">
+                    <div>
+                        <div class="card-title">Edición de equipo</div>
+                        <div class="card-badge">Paso 4 · Completar equipo</div>
+                    </div>
+                </div>
+                <p id="equipo-seleccionado" class="small">Ningún equipo seleccionado.</p>
+
+                <div class="section-separator"></div>
+
+                <div class="card-header" style="margin-bottom:4px;">
+                    <div class="card-title">Añadir piloto</div>
+                    <span class="chip">/equipos/{{id}}/pilotos</span>
+                </div>
+
+                <div class="form-group">
+                    <label class="label">Nombre</label>
+                    <input type="text" id="piloto-nombre" placeholder="Ej: Carlos Sainz">
+                </div>
+                <div class="form-group">
+                    <label class="label">Nacionalidad</label>
+                    <input type="text" id="piloto-nacionalidad" value="Española">
+                </div>
+                <div class="form-group">
+                    <label class="label">Experiencia (años)</label>
+                    <input type="number" id="piloto-experiencia" value="0">
+                </div>
+                <div class="form-group">
+                    <label class="label">Victorias</label>
+                    <input type="number" id="piloto-victorias" value="0">
+                </div>
+                <button class="btn-primary" onclick="agregarPiloto()">Añadir piloto</button>
+
+                <div class="section-separator"></div>
+
+                <div class="card-header" style="margin-bottom:4px;">
+                    <div class="card-title">Añadir copiloto</div>
+                    <span class="chip">/equipos/{{id}}/copilotos</span>
+                </div>
+
+                <div class="form-group">
+                    <label class="label">Nombre</label>
+                    <input type="text" id="copi-nombre" placeholder="Ej: Luis Moya">
+                </div>
+                <div class="form-group">
+                    <label class="label">Nacionalidad</label>
+                    <input type="text" id="copi-nacionalidad" value="Española">
+                </div>
+                <div class="form-group">
+                    <label class="label">Sincronización (0–10)</label>
+                    <input type="number" id="copi-sincro" value="8">
+                </div>
+                <div class="form-group">
+                    <label class="label">Campeonatos juntos</label>
+                    <input type="number" id="copi-campeonatos" value="0">
+                </div>
+                <button class="btn-primary" onclick="agregarCopiloto()">Añadir copiloto</button>
+
+                <div class="section-separator"></div>
+
+                <div class="card-header" style="margin-bottom:4px;">
+                    <div class="card-title">Añadir coche</div>
+                    <span class="chip">/equipos/{{id}}/coches</span>
+                </div>
+
+                <div class="form-group">
+                    <label class="label">Modelo</label>
+                    <input type="text" id="coche-modelo" placeholder="Ej: i20 N Rally1">
+                </div>
+                <div class="form-group">
+                    <label class="label">Marca</label>
+                    <input type="text" id="coche-marca" placeholder="Ej: Hyundai">
+                </div>
+                <div class="form-group">
+                    <label class="label">Grupo</label>
+                    <input type="text" id="coche-grupo" value="Rally1">
+                </div>
+                <div class="form-group">
+                    <label class="label">Año</label>
+                    <input type="number" id="coche-ano" value="2024">
+                </div>
+                <button class="btn-primary" onclick="agregarCoche()">Añadir coche</button>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        const API_BASE = "http://localhost:8080";
+        let token = null;
+        let equipoSeleccionadoId = null;
+
+        function setStatus(msg, ok = true) {
+            const status = document.getElementById("status");
+            status.textContent = msg;
+            status.className = ok ? "ok" : "error";
+        }
+
+        async function doLogin() {
+            const username = document.getElementById("login-username").value;
+            const password = document.getElementById("login-password").value;
+
+            try {
+                const res = await fetch(API_BASE + "/auth/login", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ username, password })
+                });
+
+                if (!res.ok) {
+                    setStatus("Error en login (" + res.status + ")", false);
+                    return;
+                }
+
+                const data = await res.json();
+                token = data.access_token;
+                setStatus("Autenticado como " + username, true);
+            } catch (err) {
+                console.error(err);
+                setStatus("Error de conexión en login", false);
+            }
+        }
+
+        function getAuthHeaders() {
+            if (!token) {
+                alert("Primero debes iniciar sesión");
+                throw new Error("No token");
+            }
+            return {
+                "Content-Type": "application/json",
+                "Authorization": "Bearer " + token
+            };
+        }
+
+        async function crearEquipo() {
+            const nombre = document.getElementById("equipo-nombre").value.trim();
+            if (!nombre) {
+                alert("Introduce un nombre de equipo");
+                return;
+            }
+
+            try {
+                const res = await fetch(API_BASE + "/equipos", {
+                    method: "POST",
+                    headers: getAuthHeaders(),
+                    body: JSON.stringify({ nombre })
+                });
+
+                if (!res.ok) {
+                    alert("Error al crear equipo (" + res.status + ")");
+                    return;
+                }
+
+                const data = await res.json();
+                alert("Equipo creado: " + data.nombre);
+                document.getElementById("equipo-nombre").value = "";
+                cargarEquipos();
+            } catch (err) {
+                console.error(err);
+                alert("Error de conexión al crear equipo");
+            }
+        }
+
+        async function cargarEquipos() {
+            const cont = document.getElementById("equipos-list");
+            cont.innerHTML = "<p class='small'>Cargando equipos...</p>";
+
+            try {
+                const res = await fetch(API_BASE + "/equipos", {
+                    headers: getAuthHeaders()
+                });
+
+                if (!res.ok) {
+                    cont.innerHTML = "<p class='small'>Error al cargar equipos (" + res.status + ")</p>";
+                    return;
+                }
+
+                const data = await res.json();
+                if (!data.length) {
+                    cont.innerHTML = "<p class='small'>No hay equipos registrados.</p>";
+                    return;
+                }
+
+                const wrapper = document.createElement("div");
+                data.forEach(equipo => {
+                    const item = document.createElement("div");
+                    item.className = "equipo-item";
+
+                    const left = document.createElement("div");
+                    left.className = "equipo-main";
+                    left.innerHTML = `
+                    <span class="equipo-name">${equipo.nombre}</span>
+                    <span class="equipo-id">${equipo.id_equipo}</span>
+                `;
+
+                    const right = document.createElement("div");
+                    const meta = document.createElement("div");
+                    meta.style.marginBottom = "4px";
+                    meta.innerHTML = `
+                    <span class="pill">Pilotos: ${equipo.pilotos.length}</span>
+                    <span class="pill">Copilotos: ${equipo.copilotos.length}</span>
+                    <span class="pill">Coches: ${equipo.coches.length}</span>
+                `;
+                    const btn = document.createElement("button");
+                    btn.className = "btn-secondary btn-small";
+                    btn.textContent = "Seleccionar";
+                    btn.onclick = () => seleccionarEquipo(equipo.id_equipo, equipo.nombre);
+
+                    right.appendChild(meta);
+                    right.appendChild(btn);
+
+                    item.appendChild(left);
+                    item.appendChild(right);
+
+                    wrapper.appendChild(item);
+                });
+
+                cont.innerHTML = "";
+                cont.appendChild(wrapper);
+            } catch (err) {
+                console.error(err);
+                cont.innerHTML = "<p class='small'>Error de conexión al cargar equipos</p>";
+            }
+        }
+
+        async function seleccionarEquipo(id, nombre) {
+            equipoSeleccionadoId = id;
+            document.getElementById("equipo-seleccionado").textContent =
+                "Equipo seleccionado: " + nombre + " (" + id + ")";
+            await cargarDetalleEquipo(id);
+        }
+
+        async function cargarDetalleEquipo(id_equipo) {
+            const cont = document.getElementById("equipo-detalle");
+            cont.innerHTML = "<p class='small'>Cargando detalle...</p>";
+
+            try {
+                const res = await fetch(API_BASE + "/equipos/" + id_equipo, {
+                    headers: getAuthHeaders()
+                });
+
+                if (!res.ok) {
+                    cont.innerHTML = "<p class='small'>Error al cargar detalle (" + res.status + ")</p>";
+                    return;
+                }
+
+                const e = await res.json();
+
+                const html = `
+                <p><strong>${e.nombre}</strong> <span class="tag">${e.id_equipo}</span></p>
+                <div class="detail-section">
+                    <h4>Pilotos</h4>
+                    <ul class="detail-list">
+                        ${e.pilotos.length
+                        ? e.pilotos.map(p => `<li>${p.nombre} (${p.nacionalidad}) · Exp: ${p.experiencia}, Vict: ${p.victorias}</li>`).join("")
+                        : "<li class='small'>Sin pilotos</li>"
+                    }
+                    </ul>
+                </div>
+                <div class="detail-section">
+                    <h4>Copilotos</h4>
+                    <ul class="detail-list">
+                        ${e.copilotos.length
+                        ? e.copilotos.map(c => `<li>${c.nombre} (${c.nacionalidad}) · Sinc: ${c.sincronizacion}, Camp: ${c.campeonatos_juntos}</li>`).join("")
+                        : "<li class='small'>Sin copilotos</li>"
+                    }
+                    </ul>
+                </div>
+                <div class="detail-section">
+                    <h4>Coches</h4>
+                    <ul class="detail-list">
+                        ${e.coches.length
+                        ? e.coches.map(c => `<li>${c.marca} ${c.modelo} (${c.grupo}, ${c.año})</li>`).join("")
+                        : "<li class='small'>Sin coches</li>"
+                    }
+                    </ul>
+                </div>
+            `;
+                cont.innerHTML = html;
+            } catch (err) {
+                console.error(err);
+                cont.innerHTML = "<p class='small'>Error de conexión al cargar detalle</p>";
+            }
+        }
+
+        async function agregarPiloto() {
+            if (!equipoSeleccionadoId) {
+                alert("Selecciona primero un equipo");
+                return;
+            }
+
+            const nombre = document.getElementById("piloto-nombre").value.trim();
+            const nacionalidad = document.getElementById("piloto-nacionalidad").value.trim();
+            const experiencia = parseInt(document.getElementById("piloto-experiencia").value || "0", 10);
+            const victorias = parseInt(document.getElementById("piloto-victorias").value || "0", 10);
+
+            if (!nombre || !nacionalidad) {
+                alert("Rellena nombre y nacionalidad del piloto");
+                return;
+            }
+
+            try {
+                const res = await fetch(API_BASE + "/equipos/" + equipoSeleccionadoId + "/pilotos", {
+                    method: "POST",
+                    headers: getAuthHeaders(),
+                    body: JSON.stringify({ nombre, nacionalidad, experiencia, victorias })
+                });
+
+                if (!res.ok) {
+                    alert("Error al añadir piloto (" + res.status + ")");
+                    return;
+                }
+
+                document.getElementById("piloto-nombre").value = "";
+                cargarDetalleEquipo(equipoSeleccionadoId);
+            } catch (err) {
+                console.error(err);
+                alert("Error de conexión al añadir piloto");
+            }
+        }
+
+        async function agregarCopiloto() {
+            if (!equipoSeleccionadoId) {
+                alert("Selecciona primero un equipo");
+                return;
+            }
+
+            const nombre = document.getElementById("copi-nombre").value.trim();
+            const nacionalidad = document.getElementById("copi-nacionalidad").value.trim();
+            const sincronizacion = parseInt(document.getElementById("copi-sincro").value || "0", 10);
+            const campeonatos_juntos = parseInt(document.getElementById("copi-campeonatos").value || "0", 10);
+
+            if (!nombre || !nacionalidad) {
+                alert("Rellena nombre y nacionalidad del copiloto");
+                return;
+            }
+
+            try {
+                const res = await fetch(API_BASE + "/equipos/" + equipoSeleccionadoId + "/copilotos", {
+                    method: "POST",
+                    headers: getAuthHeaders(),
+                    body: JSON.stringify({ nombre, nacionalidad, sincronizacion, campeonatos_juntos })
+                });
+
+                if (!res.ok) {
+                    alert("Error al añadir copiloto (" + res.status + ")");
+                    return;
+                }
+
+                document.getElementById("copi-nombre").value = "";
+                cargarDetalleEquipo(equipoSeleccionadoId);
+            } catch (err) {
+                console.error(err);
+                alert("Error de conexión al añadir copiloto");
+            }
+        }
+
+        async function agregarCoche() {
+            if (!equipoSeleccionadoId) {
+                alert("Selecciona primero un equipo");
+                return;
+            }
+
+            const modelo = document.getElementById("coche-modelo").value.trim();
+            const marca = document.getElementById("coche-marca").value.trim();
+            const grupo = document.getElementById("coche-grupo").value.trim();
+            const año = parseInt(document.getElementById("coche-ano").value || "0", 10);
+
+            if (!modelo || !marca || !grupo || !año) {
+                alert("Rellena todos los datos del coche");
+                return;
+            }
+
+            try {
+                const res = await fetch(API_BASE + "/equipos/" + equipoSeleccionadoId + "/coches", {
+                    method: "POST",
+                    headers: getAuthHeaders(),
+                    body: JSON.stringify({ modelo, marca, grupo, año })
+                });
+
+                if (!res.ok) {
+                    alert("Error al añadir coche (" + res.status + ")");
+                    return;
+                }
+
+                document.getElementById("coche-modelo").value = "";
+                document.getElementById("coche-marca").value = "";
+                cargarDetalleEquipo(equipoSeleccionadoId);
+            } catch (err) {
+                console.error(err);
+                alert("Error de conexión al añadir coche");
+            }
+        }
+    </script>
+</body>
+
+</html>
