@@ -1,7 +1,7 @@
 from fastapi import FastAPI, HTTPException, Depends
 from fastapi.responses import RedirectResponse
-from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
 from pydantic import BaseModel
 from typing import List, Optional
 from uuid import UUID
@@ -13,15 +13,16 @@ from models.participante import Piloto, Copiloto, Participante
 from models.equipo import Equipo
 from models.participacion import Participacion
 from services.rallyservice import RallyService
+from services.authservice import AuthService
 
 # ============================================================
-# CONFIGURACIÓN FastAPI
+# CONFIGURACIÓN APP
 # ============================================================
 
 app = FastAPI(
     title="API Rally Rías Baixas",
-    version="1.0.0",
-    description="Sistema de gestión de equipos, coches, pilotos y participaciones del Rally Rías Baixas"
+    version="Proyecto Final",
+    description="API con OAuth2, sistema de admins y gestión de rally"
 )
 
 app.add_middleware(
@@ -32,32 +33,31 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-rally_service = RallyService()  # instancia única para toda la API
-
+rally_service = RallyService()
+auth_service = AuthService()
 
 # ============================================================
-# CONFIGURACIÓN JWT / SEGURIDAD
+# SEGURIDAD
 # ============================================================
 
 SECRET_KEY = "CAMBIA_ESTA_CLAVE_EN_PRODUCCION"
 ALGORITHM = "HS256"
-ACCESS_TOKEN_EXPIRE_MINUTES = 60
+ACCESS_TOKEN_EXPIRE_MINUTES = 180
 
-security = HTTPBearer()
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/token")
 
 
-def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -> str:
+def create_access_token(data: dict, expires_delta: Optional[timedelta] = None):
     to_encode = data.copy()
     expire = datetime.utcnow() + (expires_delta or timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES))
     to_encode.update({"exp": expire})
     return jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
 
 
-def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(security)) -> str:
-    token = credentials.credentials
+def get_current_user(token: str = Depends(oauth2_scheme)) -> str:
     try:
         payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
-        username: Optional[str] = payload.get("sub")
+        username = payload.get("sub")
         if username is None:
             raise HTTPException(status_code=401, detail="Token inválido")
         return username
@@ -65,28 +65,19 @@ def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(securit
         raise HTTPException(status_code=401, detail="Token inválido o expirado")
 
 
-# Usuario "fijo" de ejemplo (admin de la API)
-FAKE_USER = {
-    "username": "admin",
-    "password": "admin123"
-}
-
-
-class LoginRequest(BaseModel):
-    username: str
-    password: str
-
+# ============================================================
+# ESQUEMAS Pydantic
+# ============================================================
 
 class TokenResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"
 
 
-# ============================================================
-# SCHEMAS Pydantic (entrada / salida)
-# ============================================================
+class AdminRegisterRequest(BaseModel):
+    username: str
+    password: str
 
-# --------- EQUIPOS / PARTICIPANTES / COCHES ---------
 
 class EquipoCreate(BaseModel):
     nombre: str
@@ -143,13 +134,11 @@ class EquipoOut(BaseModel):
     coches: List[CocheOut]
 
 
-# --------- PARTICIPACIONES ---------
-
 class ParticipacionCreate(BaseModel):
+    id_equipo: UUID
     id_coche: UUID
     id_piloto: UUID
     id_copiloto: UUID
-    resultado: str
 
 
 class ParticipacionOut(BaseModel):
@@ -162,7 +151,7 @@ class ParticipacionOut(BaseModel):
 
 
 # ============================================================
-# FUNCIONES AUXILIARES (buscar por id + conversiones)
+# HELPERS
 # ============================================================
 
 def coche_to_schema(c: Coche) -> CocheOut:
@@ -183,33 +172,23 @@ def participante_to_schema(p: Participante, rol: str) -> ParticipanteOut:
         "nacionalidad": p.nacionalidad,
         "equipo": p.equipo,
         "rol": rol,
-        "experiencia": None,
-        "victorias": None,
-        "sincronizacion": None,
-        "campeonatos_juntos": None,
     }
-
     if isinstance(p, Piloto):
         base["experiencia"] = p.experiencia
         base["victorias"] = p.victorias
     if isinstance(p, Copiloto):
         base["sincronizacion"] = p.sincronizacion
         base["campeonatos_juntos"] = p.campeonatos_juntos
-
     return ParticipanteOut(**base)
 
 
 def equipo_to_schema(e: Equipo) -> EquipoOut:
-    pilotos = [participante_to_schema(p, "piloto") for p in e.pilotos]
-    copilotos = [participante_to_schema(c, "copiloto") for c in e.copilotos]
-    coches = [coche_to_schema(c) for c in e.coches]
-
     return EquipoOut(
         id_equipo=e.id_equipo,
         nombre=e.nombre,
-        pilotos=pilotos,
-        copilotos=copilotos,
-        coches=coches,
+        pilotos=[participante_to_schema(p, "piloto") for p in e.pilotos],
+        copilotos=[participante_to_schema(c, "copiloto") for c in e.copilotos],
+        coches=[coche_to_schema(c) for c in e.coches],
     )
 
 
@@ -224,94 +203,89 @@ def participacion_to_schema(p: Participacion) -> ParticipacionOut:
     )
 
 
-def buscar_equipo_por_id(id_equipo: UUID) -> Equipo:
-    for e in rally_service.equipos:
-        if e.id_equipo == id_equipo:
-            return e
-    raise HTTPException(status_code=404, detail="Equipo no encontrado")
-
-
-def buscar_coche_por_id(id_coche: UUID) -> Coche:
-    for e in rally_service.equipos:
-        for c in e.coches:
-            if c.id_coche == id_coche:
-                return c
-    raise HTTPException(status_code=404, detail="Coche no encontrado")
-
-
-def buscar_piloto_por_id(id_piloto: UUID) -> Piloto:
-    for e in rally_service.equipos:
-        for p in e.pilotos:
-            if p.id_participante == id_piloto:
-                return p
-    raise HTTPException(status_code=404, detail="Piloto no encontrado")
-
-
-def buscar_copiloto_por_id(id_copiloto: UUID) -> Copiloto:
-    for e in rally_service.equipos:
-        for c in e.copilotos:
-            if c.id_participante == id_copiloto:
-                return c
-    raise HTTPException(status_code=404, detail="Copiloto no encontrado")
-
-
 # ============================================================
 # ENDPOINTS
 # ============================================================
 
 @app.get("/")
 def root():
-    return RedirectResponse(url="/docs")
+    return RedirectResponse("/docs")
 
 
-# ---------- AUTENTICACIÓN ----------
+# ---------- AUTH ----------
+@app.post("/auth/register", tags=["auth"])
+def register_admin(body: AdminRegisterRequest):
+    try:
+        admin = auth_service.create_admin(body.username, body.password)
+        return {"message": "Admin creado correctamente", "username": admin.username}
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
 
-@app.post("/auth/login", response_model=TokenResponse, tags=["auth"])
-def login(data: LoginRequest):
-    if data.username != FAKE_USER["username"] or data.password != FAKE_USER["password"]:
+
+@app.post("/auth/token", response_model=TokenResponse, tags=["auth"])
+def login(form_data: OAuth2PasswordRequestForm = Depends()):
+    if not auth_service.authenticate(form_data.username, form_data.password):
         raise HTTPException(status_code=401, detail="Credenciales incorrectas")
-
-    token = create_access_token({"sub": data.username})
+    token = create_access_token({"sub": form_data.username})
     return TokenResponse(access_token=token)
 
 
 # ---------- EQUIPOS ----------
-
 @app.post("/equipos", response_model=EquipoOut, tags=["equipos"])
-def crear_equipo(
-    body: EquipoCreate,
-    current_user: str = Depends(get_current_user),
-):
+def crear_equipo(body: EquipoCreate, user: str = Depends(get_current_user)):
     equipo = Equipo(body.nombre)
     rally_service.registrar_equipo(equipo)
     return equipo_to_schema(equipo)
 
 
 @app.get("/equipos", response_model=List[EquipoOut], tags=["equipos"])
-def listar_equipos(
-    current_user: str = Depends(get_current_user),
-):
+def listar_equipos(user: str = Depends(get_current_user)):
     return [equipo_to_schema(e) for e in rally_service.equipos]
 
 
 @app.get("/equipos/{id_equipo}", response_model=EquipoOut, tags=["equipos"])
-def obtener_equipo(
-    id_equipo: UUID,
-    current_user: str = Depends(get_current_user),
-):
-    equipo = buscar_equipo_por_id(id_equipo)
+def obtener_equipo(id_equipo: UUID, user: str = Depends(get_current_user)):
+    equipo = next((e for e in rally_service.equipos if e.id_equipo == id_equipo), None)
+    if not equipo:
+        raise HTTPException(status_code=404, detail="Equipo no encontrado")
     return equipo_to_schema(equipo)
 
 
-# ---------- PILOTOS / COPILOTOS / COCHES ----------
+@app.delete("/equipos/{id_equipo}", tags=["equipos"])
+def eliminar_equipo(id_equipo: UUID, user: str = Depends(get_current_user)):
+    equipo = next((e for e in rally_service.equipos if e.id_equipo == id_equipo), None)
+    if not equipo:
+        raise HTTPException(status_code=404, detail="Equipo no encontrado")
 
+    # borrar participaciones de ese equipo
+    rally_service.participaciones = [
+        p for p in rally_service.participaciones if p.coche.equipo != equipo.nombre
+    ]
+    # borrar el equipo
+    rally_service.equipos = [e for e in rally_service.equipos if e.id_equipo != id_equipo]
+
+    return {"message": "Equipo eliminado"}
+
+
+# ---------- PILOTOS ----------
 @app.post("/equipos/{id_equipo}/pilotos", response_model=EquipoOut, tags=["participantes"])
-def agregar_piloto_a_equipo(
-    id_equipo: UUID,
-    body: PilotoCreate,
-    current_user: str = Depends(get_current_user),
-):
-    equipo = buscar_equipo_por_id(id_equipo)
+def agregar_piloto(id_equipo: UUID, body: PilotoCreate, user: str = Depends(get_current_user)):
+    equipo = next((e for e in rally_service.equipos if e.id_equipo == id_equipo), None)
+    if not equipo:
+        raise HTTPException(status_code=404, detail="Equipo no encontrado")
+
+    # no permitir mismo piloto por nombre en dos equipos ni duplicado
+    for e in rally_service.equipos:
+        for p in e.pilotos:
+            if p.nombre.lower() == body.nombre.lower():
+                if e.id_equipo == id_equipo:
+                    raise HTTPException(status_code=400, detail="Ese piloto ya está registrado en este equipo")
+                else:
+                    raise HTTPException(
+                        status_code=400,
+                        detail=f"El piloto {body.nombre} ya está inscrito en el equipo {e.nombre}",
+                    )
+
     piloto = Piloto(
         nombre=body.nombre,
         nacionalidad=body.nacionalidad,
@@ -323,13 +297,39 @@ def agregar_piloto_a_equipo(
     return equipo_to_schema(equipo)
 
 
+@app.delete("/equipos/{id_equipo}/pilotos/{id_piloto}", tags=["participantes"])
+def eliminar_piloto(id_equipo: UUID, id_piloto: UUID, user: str = Depends(get_current_user)):
+    equipo = next((e for e in rally_service.equipos if e.id_equipo == id_equipo), None)
+    if not equipo:
+        raise HTTPException(status_code=404, detail="Equipo no encontrado")
+
+    # borrar participaciones donde aparezca ese piloto
+    rally_service.participaciones = [
+        p for p in rally_service.participaciones if p.piloto.id_participante != id_piloto
+    ]
+    equipo.pilotos = [p for p in equipo.pilotos if p.id_participante != id_piloto]
+    return equipo_to_schema(equipo)
+
+
+# ---------- COPILOTOS ----------
 @app.post("/equipos/{id_equipo}/copilotos", response_model=EquipoOut, tags=["participantes"])
-def agregar_copiloto_a_equipo(
-    id_equipo: UUID,
-    body: CopilotoCreate,
-    current_user: str = Depends(get_current_user),
-):
-    equipo = buscar_equipo_por_id(id_equipo)
+def agregar_copiloto(id_equipo: UUID, body: CopilotoCreate, user: str = Depends(get_current_user)):
+    equipo = next((e for e in rally_service.equipos if e.id_equipo == id_equipo), None)
+    if not equipo:
+        raise HTTPException(status_code=404, detail="Equipo no encontrado")
+
+    # no permitir mismo copiloto por nombre en dos equipos ni duplicado
+    for e in rally_service.equipos:
+        for c in e.copilotos:
+            if c.nombre.lower() == body.nombre.lower():
+                if e.id_equipo == id_equipo:
+                    raise HTTPException(status_code=400, detail="Ese copiloto ya está registrado en este equipo")
+                else:
+                    raise HTTPException(
+                        status_code=400,
+                        detail=f"El copiloto {body.nombre} ya está inscrito en el equipo {e.nombre}",
+                    )
+
     copiloto = Copiloto(
         nombre=body.nombre,
         nacionalidad=body.nacionalidad,
@@ -341,13 +341,42 @@ def agregar_copiloto_a_equipo(
     return equipo_to_schema(equipo)
 
 
+@app.delete("/equipos/{id_equipo}/copilotos/{id_copiloto}", tags=["participantes"])
+def eliminar_copiloto(id_equipo: UUID, id_copiloto: UUID, user: str = Depends(get_current_user)):
+    equipo = next((e for e in rally_service.equipos if e.id_equipo == id_equipo), None)
+    if not equipo:
+        raise HTTPException(status_code=404, detail="Equipo no encontrado")
+
+    rally_service.participaciones = [
+        p for p in rally_service.participaciones if p.copiloto.id_participante != id_copiloto
+    ]
+    equipo.copilotos = [c for c in equipo.copilotos if c.id_participante != id_copiloto]
+    return equipo_to_schema(equipo)
+
+
+# ---------- COCHES ----------
 @app.post("/equipos/{id_equipo}/coches", response_model=EquipoOut, tags=["coches"])
-def agregar_coche_a_equipo(
-    id_equipo: UUID,
-    body: CocheCreate,
-    current_user: str = Depends(get_current_user),
-):
-    equipo = buscar_equipo_por_id(id_equipo)
+def agregar_coche(id_equipo: UUID, body: CocheCreate, user: str = Depends(get_current_user)):
+    equipo = next((e for e in rally_service.equipos if e.id_equipo == id_equipo), None)
+    if not equipo:
+        raise HTTPException(status_code=404, detail="Equipo no encontrado")
+
+    # no permitir mismo coche (marca+modelo+año) en otro equipo ni duplicado
+    for e in rally_service.equipos:
+        for c in e.coches:
+            if (
+                c.marca.lower() == body.marca.lower()
+                and c.modelo.lower() == body.modelo.lower()
+                and c.año == body.año
+            ):
+                if e.id_equipo == id_equipo:
+                    raise HTTPException(status_code=400, detail="Ese coche ya está registrado en este equipo")
+                else:
+                    raise HTTPException(
+                        status_code=400,
+                        detail=f"Este coche ya está inscrito en el equipo {e.nombre}",
+                    )
+
     coche = Coche(
         modelo=body.modelo,
         marca=body.marca,
@@ -359,28 +388,74 @@ def agregar_coche_a_equipo(
     return equipo_to_schema(equipo)
 
 
-# ---------- PARTICIPACIONES ----------
+@app.delete("/equipos/{id_equipo}/coches/{id_coche}", tags=["coches"])
+def eliminar_coche(id_equipo: UUID, id_coche: UUID, user: str = Depends(get_current_user)):
+    equipo = next((e for e in rally_service.equipos if e.id_equipo == id_equipo), None)
+    if not equipo:
+        raise HTTPException(status_code=404, detail="Equipo no encontrado")
 
+    rally_service.participaciones = [
+        p for p in rally_service.participaciones if p.coche.id_coche != id_coche
+    ]
+    equipo.coches = [c for c in equipo.coches if c.id_coche != id_coche]
+    return equipo_to_schema(equipo)
+
+
+# ---------- PARTICIPACIONES (INSCRIPCIONES) ----------
 @app.post("/participaciones", response_model=ParticipacionOut, tags=["participaciones"])
-def registrar_participacion(
-    body: ParticipacionCreate,
-    current_user: str = Depends(get_current_user),
-):
-    coche = buscar_coche_por_id(body.id_coche)
-    piloto = buscar_piloto_por_id(body.id_piloto)
-    copiloto = buscar_copiloto_por_id(body.id_copiloto)
+def registrar_participacion(body: ParticipacionCreate, user: str = Depends(get_current_user)):
+    equipo = next((e for e in rally_service.equipos if e.id_equipo == body.id_equipo), None)
+    if not equipo:
+        raise HTTPException(status_code=404, detail="Equipo no encontrado")
 
+    coche = next((c for c in equipo.coches if c.id_coche == body.id_coche), None)
+    if not coche:
+        raise HTTPException(status_code=400, detail="Ese coche no pertenece al equipo")
+
+    piloto = next((p for p in equipo.pilotos if p.id_participante == body.id_piloto), None)
+    if not piloto:
+        raise HTTPException(status_code=400, detail="Ese piloto no pertenece al equipo")
+
+    copiloto = next((c for c in equipo.copilotos if c.id_participante == body.id_copiloto), None)
+    if not copiloto:
+        raise HTTPException(status_code=400, detail="Ese copiloto no pertenece al equipo")
+
+    # El piloto no puede inscribirse con otro equipo
+    for part in rally_service.participaciones:
+        if part.piloto.id_participante == body.id_piloto and part.coche.equipo != equipo.nombre:
+            raise HTTPException(status_code=400, detail="El piloto ya participó con otro equipo")
+
+    # El copiloto tampoco
+    for part in rally_service.participaciones:
+        if part.copiloto.id_participante == body.id_copiloto and part.coche.equipo != equipo.nombre:
+            raise HTTPException(status_code=400, detail="El copiloto ya participó con otro equipo")
+
+    # Registro como inscripción
     participacion = rally_service.registrar_participacion(
         coche=coche,
         piloto=piloto,
         copiloto=copiloto,
-        resultado=body.resultado,
+        resultado="Inscrito",
     )
     return participacion_to_schema(participacion)
 
 
 @app.get("/participaciones", response_model=List[ParticipacionOut], tags=["participaciones"])
-def listar_participaciones(
-    current_user: str = Depends(get_current_user),
-):
+def listar_participaciones(user: str = Depends(get_current_user)):
     return [participacion_to_schema(p) for p in rally_service.participaciones]
+
+
+@app.delete("/participaciones/{id_participacion}", tags=["participaciones"])
+def eliminar_participacion(id_participacion: UUID, user: str = Depends(get_current_user)):
+    participacion = next(
+        (p for p in rally_service.participaciones if p.id_participacion == id_participacion),
+        None
+    )
+    if not participacion:
+        raise HTTPException(status_code=404, detail="Participación no encontrada")
+
+    rally_service.participaciones = [
+        p for p in rally_service.participaciones if p.id_participacion != id_participacion
+    ]
+
+    return {"message": "Participación eliminada"}
